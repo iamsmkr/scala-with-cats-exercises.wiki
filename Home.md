@@ -81,11 +81,44 @@ CREATE TABLE IF NOT EXISTS title_principals (
 
 
 #### validation of Movie Details
-Similarly, we need to verify if movies identified by `tconst` across all tables has necessary details present in table `title_basics`. Movies that don't fulfill this criteria must be eliminated for movies without any details are irrelevant.
+Similarly, we need to verify if movies identified by `tconst` across all tables has necessary details present in table `title_basics`. Movies that don't fulfill this criteria must be eliminated for movies without any details are irrelevant. This validation however is only required for movies that a person is "known for" because column `tconst` from tables `title_crew`, `title_ratings` and `title_principals` have a foreign key constraints against column `tconst` from table `title_basics`, as explained above.
 
+Following queries reveal that there indeed are mentions of movies a person is known for in `name_basics` table that have to pertaining details in `title_basics`. Such entries are of no relevance and must be eliminated. It can be noticed in second query that this is not true other way around.
 
+```sql
+SELECT count(*) FROM (
+	SELECT regexp_split_to_table(knownfortitles, E',') AS tconst FROM name_basics 
+) as knownfor LEFT JOIN (
+	SELECT tconst FROM title_basics
+) AS movies ON knownfor.tconst = movies.tconst WHERE movies.tconst ISNULL 
+```
 
+[![dp3.png](https://i.postimg.cc/4xTZBV5T/dp3.png)](https://postimg.cc/2VTP5qMH)
 
+```sql
+SELECT count(*) FROM (
+	SELECT regexp_split_to_table(knownfortitles, E',') AS tconst FROM name_basics 
+) as knownfor LEFT JOIN (
+	SELECT tconst FROM title_basics
+) AS movies ON knownfor.tconst = movies.tconst WHERE knownfor.tconst ISNULL 
+```
+
+[![dp4.png](https://i.postimg.cc/GmJRNt7T/dp4.png)](https://postimg.cc/Bj6RPSGJ)
+
+We could create relational view to reflect elimination of movies that a person is known for but have no details:
+
+```sql
+CREATE VIEW moviesknownfor AS
+SELECT * FROM (
+	SELECT regexp_split_to_table(knownfortitles, E',') AS tconst,nconst FROM name_basics
+) AS nested WHERE tconst IN (
+	SELECT knownfor.tconst FROM (
+		SELECT regexp_split_to_table(knownfortitles, E',') AS tconst FROM name_basics 
+	) as knownfor INNER JOIN (
+		SELECT tconst FROM title_basics
+	) AS movies ON knownfor.tconst = movies.tconst
+)
+```
 
 #### Consolidated Crew Info
 Notice that information that a role of a **director** and a **writer** a person plays in a movie in table `title_crew` is overlapping with the similar information from table `title_principals`. However, not all information present in `title_crew` is available in `title_principals`. We can verify the same with following queries:
