@@ -1,11 +1,11 @@
 ## Data Denormalization
-Before we could ETL data from relations to graphs, it would be preferrable to denormalize the data to suit the purpose of efficient consumption. This could be achieve by creating relational views in any RDBMS. This however would require a bit of probe into the data and their relations for the purpose of validation before morphing them into graphs.
+Before we could ETL data from relations to graphs, it would be preferrable to denormalize our data to prepare it for the purpose of efficient consumption. Denormalization could be achieved by creating relational views in an RDBMS. This however would require a bit of probe into the data and their relationship to each other before morphing them into graphs.
 
 ### Data Probe
-#### Availability of Person Details
-First we need to verify people identified by `nconst` across all tables have pertaining details in table `name_basics`. People that don't fulfill this criteria must be eliminated for a person without any detail is irrelevant. We can verify the same with following queries:
+#### Validation of Person Details
+First we need to verify if people identified by `nconst` across all tables have pertaining details in table `name_basics`. People that don't fulfill this criteria must be eliminated; for a person without any details is irrelevant. We can verify the same with following queries:
 
-```
+```sql
 SELECT count(*) FROM (
 	SELECT regexp_split_to_table(directors, E',') AS nconst FROM title_crew UNION
 	SELECT regexp_split_to_table(writers, E',') AS nconst FROM title_crew 
@@ -14,9 +14,9 @@ SELECT count(*) FROM (
 ) AS people ON crew.nconst = people.nconst WHERE people.nconst ISNULL
 ```
 
-[![dp1.jpg](https://i.postimg.cc/J4PzgHBD/dp1.jpg)](https://postimg.cc/yk3K3djs)
+[![dp1.png](https://i.postimg.cc/4xgjzW3p/dp1.png)](https://postimg.cc/dL5WFmr0)
 
-```
+```sql
 SELECT count(*) FROM (
 	SELECT regexp_split_to_table(directors, E',') AS nconst FROM title_crew UNION
 	SELECT regexp_split_to_table(writers, E',') AS nconst FROM title_crew 
@@ -25,13 +25,49 @@ SELECT count(*) FROM (
 ) AS people ON crew.nconst = people.nconst WHERE crew.nconst ISNULL
 ```
 
-Here, we can see that there are entries in `title_crew` that have no details in table `name_basics`.
+[![dp2.png](https://i.postimg.cc/Hk9R3bJR/dp2.png)](https://postimg.cc/pmysLhJJ)
+
+Notice that there are entries in `title_crew` that have no details in table `name_basics` and not the other way around. We can get rid of such entries from `title_crew`. This is achieve by creating intermediary view:
+
+```sql
+CREATE VIEW crew AS
+SELECT tconst AS movieid,nconst AS personid,role FROM (
+	SELECT tconst,regexp_split_to_table(directors, E',') AS nconst,'director' AS role FROM title_crew UNION
+	SELECT tconst,regexp_split_to_table(writers, E',') AS nconst,'writer' AS role FROM title_crew 
+) AS nested WHERE nconst IN (
+SELECT crew.nconst FROM (
+	SELECT regexp_split_to_table(directors, E',') AS nconst FROM title_crew
+	) AS crew INNER JOIN (
+		SELECT nconst FROM name_basics
+	) AS people ON crew.nconst = people.nconst UNION
+	SELECT crew.nconst AS role FROM (
+		SELECT regexp_split_to_table(writers, E',') AS nconst FROM title_crew
+	) AS crew INNER JOIN (
+		SELECT nconst FROM name_basics
+	) AS people ON crew.nconst = people.nconst
+)
+```
+
+This again could be verified as above with following queries:
+```sql
+SELECT crew.nconst FROM (
+	SELECT nconst FROM crew
+) as crew LEFT JOIN (
+	SELECT nconst FROM name_basics
+) AS people ON crew.nconst = people.nconst WHERE people.nconst ISNULL 
+
+SELECT crew.nconst FROM (
+	SELECT nconst FROM crew
+) as crew LEFT JOIN (
+	SELECT nconst FROM name_basics
+) AS people ON crew.nconst = people.nconst WHERE crew.nconst ISNULL 
+```
+
+Similarly, we must check if there are any 
 
 
-
-
-#### Availability of Movie Details
-First we need to verify if movies identified by `tconst` across all tables has necessary details present in table `title_basics`. Movies that don't fulfill this criteria must be eliminated for movies without any details are irrelevant.
+#### validation of Movie Details
+Similarly, we need to verify if movies identified by `tconst` across all tables has necessary details present in table `title_basics`. Movies that don't fulfill this criteria must be eliminated for movies without any details are irrelevant.
 
 
 
