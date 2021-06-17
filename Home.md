@@ -108,7 +108,7 @@ SELECT count(*) FROM (
 We could create relational view to reflect elimination of movies that a person is known for but have no details:
 
 ```sql
-CREATE VIEW knownfor AS
+CREATE VIEW known_for AS
 SELECT * FROM (
 	SELECT regexp_split_to_table(knownfortitles, E',') AS tconst,nconst FROM name_basics
 ) AS nested WHERE tconst IN (
@@ -120,14 +120,14 @@ SELECT * FROM (
 )
 ```
 
-## Denormalized Views
+## Denormalized Data
 Having validated our data we are good to prepare denormalized view. 
 
-#### People View
+#### People Data
 People view will allow us to access all the details pertaining to a given person. We will skip column `knownfortitles` here and see later how we can make that piece of information available for comsumption.
 
 ```sql
-CREATE VIEW people AS
+CREATE TABLE people AS
 SELECT nconst AS personid,primaryname AS name,birthyear,deathyear,primaryprofession AS professions 
 FROM name_basics
 ```
@@ -135,13 +135,13 @@ FROM name_basics
 Details pertaining to movies are split into tables `title_basics` and `title_ratings`. We already know that column `tconst` in table `title_ratings` has a foreign key constraint against column `tconst` in `title_basics`, so we can safely create a denormalized view by merging these two tables together.
 
 ```sql
-CREATE VIEW movies AS
+CREATE TABLE movies AS
 SELECT titles.tconst AS movieid,titles.primarytitle AS title,titles.isadult,titles.startyear AS releasedyear,
 titles.runtimeminutes,titles.genres,ratings.averagerating,ratings.numvotes FROM (
 	SELECT tconst,averagerating,numvotes FROM title_ratings
 ) as ratings FULL OUTER JOIN (
 	SELECT tconst,primarytitle,isadult,startyear,runtimeminutes,genres FROM title_basics
-) AS titles ON titles.tconst = ratings.tconst 
+) AS titles ON titles.tconst = ratings.tconst
 ```
 
 Note that we are skipping columns `titletype` and `originaltitle` in the final view. Also that not all movies have ratings and votes.
@@ -150,7 +150,7 @@ Note that we are skipping columns `titletype` and `originaltitle` in the final v
 Relationships such as "director" and "writer" are present in both `title_principals` and `title_crew` and are overlapping. Similarly, relationships such as "actor", "composer", "cinematographer", etc are not communicated by professions of a person and neither are they part of `title_crew`. The crew information seems to be scattered across aforementioned tables. We can create a view that presents consolidated information.
 
 ```sql
-CREATE VIEW consolidated_crew AS
+CREATE TABLE consolidated_crew AS
 SELECT tconst AS movieid,nconst AS personid,category AS role,job,characters  FROM (
 	SELECT tconst,nconst,category,null AS job, null AS characters FROM crew
 	UNION
@@ -164,9 +164,9 @@ Here we are using the `crew` view we created in previous sections.
 The "knownfortitle" relationship can be presented in a separate view. From the previous sections, we already have a view called `knownfor` which we can use to create another view that presents movie titles that are not present in table `title_principals`. The idea here is to derive the movies a person is known from as a consolidated results of these two tables. For example, if "Tom Cruise" is known for movie `tt0159148` that is not present in `title_principals` and has also acted in movie `tt2359145` then the movies that he is known for will be a list of both these movies.
 
 ```sql
-CREATE VIEW alsoknownfor AS
-SELECT knownfor.tconst AS movieid,knownfor.nconst AS personid,'alsoknownfor' AS knownfor FROM (
-	SELECT tconst,nconst FROM knownfor
+CREATE TABLE also_known_for AS
+SELECT knownfor.tconst,knownfor.nconst,'alsoknownfor' AS category FROM (
+	SELECT tconst,nconst FROM known_for
 ) as knownfor LEFT JOIN (
 	SELECT tconst,nconst FROM title_principals
 ) AS movies ON knownfor.tconst = movies.tconst WHERE movies.tconst ISNULL
