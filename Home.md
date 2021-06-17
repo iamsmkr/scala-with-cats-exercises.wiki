@@ -31,9 +31,9 @@ Notice that there are entries in `title_crew` that have no details in table `nam
 
 ```sql
 CREATE VIEW crew AS
-SELECT tconst,nconst,relationship FROM (
-	SELECT tconst,regexp_split_to_table(directors, E',') AS nconst,'director' AS relationship FROM title_crew UNION
-	SELECT tconst,regexp_split_to_table(writers, E',') AS nconst,'writer' AS relationship FROM title_crew 
+SELECT tconst,nconst,category FROM (
+	SELECT tconst,regexp_split_to_table(directors, E',') AS nconst,'director' AS category FROM title_crew UNION
+	SELECT tconst,regexp_split_to_table(writers, E',') AS nconst,'writer' AS category FROM title_crew 
 ) AS nested WHERE nconst IN (
 	SELECT crew.nconst FROM (
 		SELECT regexp_split_to_table(directors, E',') AS nconst FROM title_crew
@@ -108,7 +108,7 @@ SELECT count(*) FROM (
 We could create relational view to reflect elimination of movies that a person is known for but have no details:
 
 ```sql
-CREATE VIEW moviesknownfor AS
+CREATE VIEW knownfor AS
 SELECT * FROM (
 	SELECT regexp_split_to_table(knownfortitles, E',') AS tconst,nconst FROM name_basics
 ) AS nested WHERE tconst IN (
@@ -146,34 +146,29 @@ titles.runtimeminutes,titles.genres,ratings.averagerating,ratings.numvotes FROM 
 
 Note that we are skipping columns `titletype` and `originaltitle` in the final view. Also that not all movies have ratings and votes.
 
-#### Consolidated Crew Info
-Notice that information that a role of a **director** and a **writer** a person plays in a movie in table `title_crew` is overlapping with the similar information from table `title_principals`. However, not all information present in `title_crew` is available in `title_principals`. We can verify the same with following queries:
+#### Consolidated Crew View
+Relationships such as "director" and "writer" are present in both `title_principals` and `title_crew` and are overlapping. Similarly, relationships such as "actor", "composer", "cinematographer", etc are not communicated by professions of a person and neither are they part of `title_crew`. The crew information seems to be scattered across aforementioned tables. We can create a view that presents consolidated information.
 
-```
-SELECT count(*) FROM (
-	SELECT tconst,regexp_split_to_table(directors, E',') AS directors FROM title_crew
-) as crew LEFT JOIN (
-	SELECT tconst,nconst AS directors FROM title_principals WHERE category='director'
-) AS principals ON crew.tconst = principals.tconst WHERE principals.tconst ISNULL
-```
-
-```
-SELECT count(*) FROM (
-	SELECT tconst,regexp_split_to_table(directors, E',') AS directors FROM title_crew
-) as crew LEFT JOIN (
-	SELECT tconst,nconst AS directors FROM title_principals WHERE category='director'
-) AS principals ON crew.tconst = principals.tconst WHERE crew.tconst ISNULL
+```sql
+CREATE VIEW consolidated_crew AS
+SELECT tconst AS movieid,nconst AS personid,category AS role,job,characters  FROM (
+	SELECT tconst,nconst,category,null AS job, null AS characters FROM crew
+	UNION
+	SELECT tconst,nconst,category,job,characters FROM title_principals 
+) AS nested
 ```
 
+Here we are using the `crew` view we created in previous sections.
 
+#### Knownfor View
+The "knownfortitle" relationship can be presented in a separate view. From the previous sections, we already have a view called `knownfor` which we can use to create another view that presents movie titles that are not present in table `title_principals`. The idea here is to derive the movies a person is known from as a consolidated results of these two tables. For example, if "Tom Cruise" is known for movie `tt0159148` that is not present in `title_principals` and has also acted in movie `tt2359145` then the movies that he is known for will be a list of both these movies.
 
-### Criterias Data Must Fulfill
-To be able to aptly represent our data as graphs we need to make sure it qualifies following criterias:
+```sql
+CREATE VIEW alsoknownfor AS
+SELECT knownfor.tconst AS movieid,knownfor.nconst AS personid,'alsoknownfor' AS knownfor FROM (
+	SELECT tconst,nconst FROM knownfor
+) as knownfor LEFT JOIN (
+	SELECT tconst,nconst FROM title_principals
+) AS movies ON knownfor.tconst = movies.tconst WHERE movies.tconst ISNULL
+```
 
-1. Details of movies a person is "known for" must always be present. There is no way to create a graph node against a movie without details and subsequently establish the pertaining relationship with the person.
-
-
-
-2. A person identified by a given "id" must always have details.
-3. Movies may or may not have ratings and votes against them.
-4. 
