@@ -31,16 +31,17 @@ Notice that there are entries in `title_crew` that have no details in table `nam
 
 ```sql
 CREATE VIEW crew AS
-SELECT tconst AS movieid,nconst AS personid,role FROM (
-	SELECT tconst,regexp_split_to_table(directors, E',') AS nconst,'director' AS role FROM title_crew UNION
-	SELECT tconst,regexp_split_to_table(writers, E',') AS nconst,'writer' AS role FROM title_crew 
+SELECT tconst,nconst,relationship FROM (
+	SELECT tconst,regexp_split_to_table(directors, E',') AS nconst,'director' AS relationship FROM title_crew UNION
+	SELECT tconst,regexp_split_to_table(writers, E',') AS nconst,'writer' AS relationship FROM title_crew 
 ) AS nested WHERE nconst IN (
-SELECT crew.nconst FROM (
-	SELECT regexp_split_to_table(directors, E',') AS nconst FROM title_crew
+	SELECT crew.nconst FROM (
+		SELECT regexp_split_to_table(directors, E',') AS nconst FROM title_crew
 	) AS crew INNER JOIN (
 		SELECT nconst FROM name_basics
-	) AS people ON crew.nconst = people.nconst UNION
-	SELECT crew.nconst AS role FROM (
+	) AS people ON crew.nconst = people.nconst 
+        UNION
+	SELECT crew.nconst FROM (
 		SELECT regexp_split_to_table(writers, E',') AS nconst FROM title_crew
 	) AS crew INNER JOIN (
 		SELECT nconst FROM name_basics
@@ -79,8 +80,7 @@ CREATE TABLE IF NOT EXISTS title_principals (
 );
 ```
 
-
-#### validation of Movie Details
+#### Validation of Movie Details
 Similarly, we need to verify if movies identified by `tconst` across all tables has necessary details present in table `title_basics`. Movies that don't fulfill this criteria must be eliminated for movies without any details are irrelevant. This validation however is only required for movies that a person is "known for" because column `tconst` from tables `title_crew`, `title_ratings` and `title_principals` have a foreign key constraints against column `tconst` from table `title_basics`, as explained above.
 
 Following queries reveal that there indeed are mentions of movies a person is known for in `name_basics` table that have to pertaining details in `title_basics`. Such entries are of no relevance and must be eliminated. It can be noticed in second query that this is not true other way around.
@@ -119,6 +119,32 @@ SELECT * FROM (
 	) AS movies ON knownfor.tconst = movies.tconst
 )
 ```
+
+## Denormalized Views
+Having validated our data we are good to prepare denormalized view. 
+
+#### People View
+People view will allow us to access all the details pertaining to a given person. We will skip column `knownfortitles` here and see later how we can make that piece of information available for comsumption.
+
+```sql
+CREATE VIEW people AS
+SELECT nconst AS personid,primaryname AS name,birthyear,deathyear,primaryprofession AS professions 
+FROM name_basics
+```
+#### Movies View
+Details pertaining to movies are split into tables `title_basics` and `title_ratings`. We already know that column `tconst` in table `title_ratings` has a foreign key constraint against column `tconst` in `title_basics`, so we can safely create a denormalized view by merging these two tables together.
+
+```sql
+CREATE VIEW movies AS
+SELECT titles.tconst AS movieid,titles.primarytitle AS title,titles.isadult,titles.startyear AS releasedyear,
+titles.runtimeminutes,titles.genres,ratings.averagerating,ratings.numvotes FROM (
+	SELECT tconst,averagerating,numvotes FROM title_ratings
+) as ratings FULL OUTER JOIN (
+	SELECT tconst,primarytitle,isadult,startyear,runtimeminutes,genres FROM title_basics
+) AS titles ON titles.tconst = ratings.tconst 
+```
+
+Note that we are skipping columns `titletype` and `originaltitle` in the final view. Also that not all movies have ratings and votes.
 
 #### Consolidated Crew Info
 Notice that information that a role of a **director** and a **writer** a person plays in a movie in table `title_crew` is overlapping with the similar information from table `title_principals`. However, not all information present in `title_crew` is available in `title_principals`. We can verify the same with following queries:
