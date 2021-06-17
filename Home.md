@@ -172,4 +172,4 @@ SELECT knownfor.tconst,knownfor.nconst,'alsoknownfor' AS category FROM (
 ) AS movies ON knownfor.tconst = movies.tconst WHERE movies.tconst ISNULL
 ```
 
-With this we will have all required denormalized view to consume data from to build our graphs efficiently.
+With this we have all required denormalized tables to consume data from in order to build our graphs efficiently.
