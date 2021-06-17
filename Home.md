@@ -1,5 +1,5 @@
 ## Data Denormalization
-Before we could ETL data from relations to graphs, it would be preferrable to denormalize our data to prepare it for the purpose of efficient consumption. Denormalization could be achieved by creating relational views in an RDBMS. This however would require a bit of probe into the data and their relationship to each other before morphing them into graphs.
+Before we could ETL data from relations to graphs, it would be preferrable to denormalize our data to prepare it for the purpose of efficient consumption. Denormalization could be achieved with the help of relational views in an RDBMS. This however would require a bit of probe into the data and their relationship to each other before morphing them into graphs.
 
 ### Data Probe
 #### Validation of Person Details
