@@ -63,7 +63,21 @@ SELECT crew.nconst FROM (
 ) AS people ON crew.nconst = people.nconst WHERE crew.nconst ISNULL 
 ```
 
-Similarly, we must check if there are any 
+We don't need to perform this validation on table `title_principals` because column `nconst` in table `title_principals` has a foreign key constraint against `nconst` from `name_basics`.
+
+```sql
+CREATE TABLE IF NOT EXISTS title_principals (
+    tconst          VARCHAR(10),
+    ordering        INTEGER,
+    nconst          VARCHAR(10),
+    category        VARCHAR(100),
+    job             VARCHAR(300),
+    characters      VARCHAR(500),
+    PRIMARY KEY (tconst, ordering, nconst),
+    FOREIGN KEY (tconst) REFERENCES title_basics(tconst),
+    FOREIGN KEY (nconst) REFERENCES name_basics(nconst)
+);
+```
 
 
 #### validation of Movie Details
