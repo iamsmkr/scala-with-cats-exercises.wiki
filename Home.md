@@ -172,3 +172,4 @@ SELECT knownfor.tconst AS movieid,knownfor.nconst AS personid,'alsoknownfor' AS 
 ) AS movies ON knownfor.tconst = movies.tconst WHERE movies.tconst ISNULL
 ```
 
+With this we will have all required denormalized view to consume data from to build our graphs efficiently.
