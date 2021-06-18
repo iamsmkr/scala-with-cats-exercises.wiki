@@ -17,24 +17,4 @@ In order to ETL data from **Postgresql** we could employ **Reactive streams** im
 
 [![design1.png](https://i.postimg.cc/gcgcJZLP/design1.png)](https://postimg.cc/7bTrtbNB)
 
-<br/>
 
-### Property Data Model
-To help us decide on the property data model to represent the relational data we have from Postgresql as graphs we must first look out for questions that our data model should be able to answer as efficiently as possible.
-
-#### Questions (Non-Exhaustive)
-1. Retrieve list of all people?
-2. Retrieve people by their name?
-3. People born in same year?
-4. People died in same year?
-5. Six degree of separation?
-6. Which other movies did a director directed, writer wrote, actress acted in?
-7. What are the movies a person is known for?
-8. Top rated movies from the same genre? 
-9. Who are directors and writers, etc of a movie? 
-10. All time top rated movies?
-11. Movies released in year?
-
-Please note that this is a non-exhaustive list of question. But could arguably be enough to help design a property data model.
-
- 
