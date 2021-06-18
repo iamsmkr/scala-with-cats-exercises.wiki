@@ -1,3 +1,3 @@
 ## Design Proposal
 
-[![design1.png](https://i.postimg.cc/pdHR7X8r/design1.png)](https://postimg.cc/RWXkJmgx)
+[![lunatech11.png](https://i.postimg.cc/G2YYRjmr/lunatech11.png)](https://postimg.cc/XGjXcd5D)
